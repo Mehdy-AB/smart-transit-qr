@@ -77,3 +77,7 @@ def test_internal_ticket_lookup(client):
 def test_unknown_booking_404(client):
     assert client.get("/bookings/999").status_code == 404
     assert client.get("/bookings/999/qr").status_code == 404
+
+def test_health_reports_version(client):
+    r = client.get("/health")
+    assert r.json()["version"] == "2.0"
