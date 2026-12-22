@@ -248,6 +248,29 @@ kubectl -n transit rollout history deployment/booking-service
 
 Images on Docker Hub: `https://hub.docker.com/r/<dockerhub-user>/transit-booking-service` and `https://hub.docker.com/r/<dockerhub-user>/transit-validation-service`
 
+### Evidence: Jenkins runs (2026-12-22)
+
+Jenkins 2.580.3 on Windows, polling `main`. Images: [mehdiaeb/transit-booking-service](https://hub.docker.com/r/mehdiaeb/transit-booking-service/tags), [mehdiaeb/transit-validation-service](https://hub.docker.com/r/mehdiaeb/transit-validation-service/tags).
+
+| Build | Trigger | Commit | Result |
+|-------|---------|--------|--------|
+| #1 | manual (first run) | `ae9fc7b` release v1.0 | ✅ all 7 stages, 13 tests, images `:ae9fc7b` + `:build-1` pushed and deployed |
+| #2 | SCM change (PR #12, intentionally failing test) | `e4a4d44` | ❌ stopped at **Test**; Build/Tag/Push/Deploy **skipped**; pods kept `:ae9fc7b` |
+| #3 | SCM change (PR #13, revert) | `165f120` | ✅ deployed `:165f120` |
+| #4 | SCM change (PR #14, `APP_VERSION` 1.0 → 1.1) | `f04adc4` | ✅ deployed `:f04adc4`; Swagger shows 1.1 |
+
+| Successful run (#1) | Tests (#1) |
+|---|---|
+| ![](docs/screenshots/01-jenkins-build1-success.png) | ![](docs/screenshots/02-jenkins-build1-tests.png) |
+| **Failing test stops the pipeline (#2)** | **Failed test detail (#2)** |
+| ![](docs/screenshots/03-jenkins-build2-test-failed.png) | ![](docs/screenshots/04-jenkins-build2-failing-test.png) |
+| **Before update: v1.0 on Kubernetes** | **After update: v1.1 on Kubernetes** |
+| ![](docs/screenshots/05-k8s-booking-before-update-v1.0.png) | ![](docs/screenshots/07-k8s-booking-after-update-v1.1.png) |
+| **Update deployed by Jenkins (#4)** | **Build history** |
+| ![](docs/screenshots/06-jenkins-build4-update-deployed.png) | ![](docs/screenshots/08-jenkins-build-history.png) |
+
+Docker Hub tags (git SHA + build number): ![](docs/screenshots/09-dockerhub-tags.png)
+
 ---
 
 ### GitHub Actions (PR checks)

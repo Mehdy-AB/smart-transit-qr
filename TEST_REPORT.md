@@ -2,7 +2,7 @@
 
 This report lists what was tested on this code and the results. Everything below was run on 2026-12-22, on Windows 10 with Docker Desktop and Minikube.
 
-**Summary:** the application, the automated tests, Docker Compose, Docker Hub and the Kubernetes deployment all work. The Jenkins pipeline is written but **has not been run yet**, because Jenkins is not installed.
+**Summary:** the application, the automated tests, Docker Compose, Docker Hub and the Kubernetes deployment all work. The Jenkins pipeline was run for real: success, failing-test block, and an automatic update (section 9).
 
 ---
 
@@ -162,21 +162,32 @@ Repository: https://github.com/Mehdy-AB/smart-transit-qr
 
 ---
 
-## 9. Not tested yet
+## 9. Jenkins pipeline (run on 2026-12-22)
+
+Jenkins 2.580.3 (`java -jar jenkins.war`, JDK 21, running as the Windows user), job `smart-transit`, *Pipeline script from SCM* on `main`, credentials `dockerhub-creds` and `kubeconfig`.
+
+| Demo | Build | Result |
+|------|-------|--------|
+| Successful run | #1 (manual) | ✅ 7/7 stages, 13 tests, pushed `:ae9fc7b` and `:build-1`, rolled out on Minikube |
+| Automatic trigger (`pollSCM`) | #2, #3, #4 | ✅ "Started by an SCM change", about 40 s after each merge into `main` |
+| Failing test blocks deployment | #2 (PR #12) | ✅ `test_second_scan_is_rejected` failed; Build/Tag/Push/Deploy skipped; pods stayed on `:ae9fc7b` |
+| Back to green | #3 (PR #13, revert) | ✅ deployed `:165f120` |
+| Application update | #4 (PR #14, version 1.1) | ✅ deployed `:f04adc4`; `/docs` shows 1.1 (before: 1.0) |
+
+Screenshots: [docs/screenshots/](docs/screenshots/).
+
+Note: `docker push --all-tags` also re-pushes any other local tag of the image (here the old `v1.0`, same digest). Harmless, but worth knowing.
+
+## 10. Not tested yet
 
 | Item | Status | What's needed |
 |------|--------|---------------|
-| Jenkins pipeline (`Jenkinsfile`) | ⏳ Written, **never run** | Install Jenkins; add the `dockerhub-creds` and `kubeconfig` credentials; create the job |
-| Jenkins: successful run | ⏳ | Above, plus the code pushed to GitHub `main` |
-| Jenkins: failing test blocks deployment | ⏳ | The pipeline is written to stop at Test, but this must be shown on a real run |
-| Jenkins: automatic update after a code change | ⏳ | Above |
-| Automatic trigger (`pollSCM` or webhook) | ⏳ | Above |
 | `kubectl top pods` | ⏳ | `minikube addons enable metrics-server` |
 | Prometheus / Grafana server (optional bonus) | ⏳ | The services already expose `/metrics/`; no Prometheus server is deployed |
 
 ---
 
-## 10. How to repeat these tests
+## 11. How to repeat these tests
 
 ```powershell
 # Unit tests
