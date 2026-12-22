@@ -70,6 +70,28 @@ flowchart LR
     hub --> k8s[Minikube<br/>namespace transit]
 ```
 
+**Deployment environment (Kubernetes, Minikube on Windows / Docker driver):**
+
+```mermaid
+flowchart TB
+    client([Browser / curl]) -->|NodePort 30080<br/>or port-forward| BS
+    client -->|NodePort 30081<br/>or port-forward| VS
+    jenkins[Jenkins on the host<br/>kubectl + kubeconfig credential] -.->|kubectl apply<br/>rollout status| ns
+    subgraph ns[namespace: transit]
+        BS[Service booking-service<br/>NodePort] --> BP[Deployment booking-service<br/>1 pod, image :git-sha]
+        VS[Service validation-service<br/>NodePort] --> VP[Deployment validation-service<br/>1-2 pods, image :git-sha]
+        VP -->|http://booking-service:8000| BS
+        BP --> PS[Service postgres<br/>ClusterIP :5432]
+        VP --> PS
+        PS --> PG[Deployment postgres<br/>postgres:16-alpine]
+        PG --- PVC[(PVC postgres-data 1Gi)]
+        CM[ConfigMap transit-config<br/>ConfigMap postgres-init] -.-> BP & VP & PG
+        SEC[Secret db-secret] -.-> BP & VP & PG
+    end
+```
+
+With Docker Compose the layout is the same, but on one bridge network (`transit-net`), with ports 8000/8001 published on the host and the `pgdata` named volume instead of the PVC.
+
 **How the services communicate:** validation-service calls booking-service at `http://booking-service:8000`. This uses the Compose service name, or the Kubernetes Service DNS name. It checks that the ticket exists, then marks it as used with a single SQL statement:
 
 ```sql
@@ -248,6 +270,29 @@ kubectl -n transit rollout history deployment/booking-service
 
 Images on Docker Hub: `https://hub.docker.com/r/<dockerhub-user>/transit-booking-service` and `https://hub.docker.com/r/<dockerhub-user>/transit-validation-service`
 
+### Evidence: Jenkins runs (2026-12-22)
+
+Jenkins 2.580.3 on Windows, polling `main`. Images: [mehdiaeb/transit-booking-service](https://hub.docker.com/r/mehdiaeb/transit-booking-service/tags), [mehdiaeb/transit-validation-service](https://hub.docker.com/r/mehdiaeb/transit-validation-service/tags).
+
+| Build | Trigger | Commit | Result |
+|-------|---------|--------|--------|
+| #1 | manual (first run) | `ae9fc7b` release v1.0 | ✅ all 7 stages, 13 tests, images `:ae9fc7b` + `:build-1` pushed and deployed |
+| #2 | SCM change (PR #12, intentionally failing test) | `e4a4d44` | ❌ stopped at **Test**; Build/Tag/Push/Deploy **skipped**; pods kept `:ae9fc7b` |
+| #3 | SCM change (PR #13, revert) | `165f120` | ✅ deployed `:165f120` |
+| #4 | SCM change (PR #14, `APP_VERSION` 1.0 → 1.1) | `f04adc4` | ✅ deployed `:f04adc4`; Swagger shows 1.1 |
+
+| Successful run (#1) | Tests (#1) |
+|---|---|
+| ![](docs/screenshots/01-jenkins-build1-success.png) | ![](docs/screenshots/02-jenkins-build1-tests.png) |
+| **Failing test stops the pipeline (#2)** | **Failed test detail (#2)** |
+| ![](docs/screenshots/03-jenkins-build2-test-failed.png) | ![](docs/screenshots/04-jenkins-build2-failing-test.png) |
+| **Before update: v1.0 on Kubernetes** | **After update: v1.1 on Kubernetes** |
+| ![](docs/screenshots/05-k8s-booking-before-update-v1.0.png) | ![](docs/screenshots/07-k8s-booking-after-update-v1.1.png) |
+| **Update deployed by Jenkins (#4)** | **Build history** |
+| ![](docs/screenshots/06-jenkins-build4-update-deployed.png) | ![](docs/screenshots/08-jenkins-build-history.png) |
+
+Docker Hub tags (git SHA + build number): ![](docs/screenshots/09-dockerhub-tags.png)
+
 ---
 
 ### GitHub Actions (PR checks)
@@ -269,3 +314,52 @@ Actions does not push images or deploy. That is Jenkins' job, because it needs a
 - No passwords in Git. The real values are in `.env` (ignored by Git), the Kubernetes `Secret` (created by command) and Jenkins credentials.
 - Containers run as a non-root user (UID 10001) on slim base images.
 - CPU and memory limits are set on every Kubernetes container.
+
+---
+
+## 10. Monitoring
+
+| What | How |
+|------|-----|
+| Container logs | `docker compose logs -f validation-service`, `kubectl -n transit logs deploy/validation-service` |
+| Pod and deployment status | `kubectl -n transit get pods`, `kubectl -n transit describe deployment booking-service`, `kubectl -n transit rollout history deployment/booking-service` |
+| Health | `/health` on each service, used by the Docker `HEALTHCHECK` and the Kubernetes readiness/liveness probes |
+| **Number of ticket validations** (Project 2 requirement) | Prometheus counter `ticket_validations_total{result="ACCEPTED|REJECTED|INVALID"}` at `GET /metrics/` on validation-service, plus `bookings_created_total` on booking-service |
+
+```bash
+curl -s localhost:8001/metrics/ | grep ^ticket_validations_total
+```
+
+A Prometheus/Grafana server (optional bonus) is not deployed. The services already expose the metrics, so it can be added later.
+
+## 11. Evidence (screenshots)
+
+All screenshots are in [docs/screenshots/](docs/screenshots/). The Jenkins ones are in section 8. Terminal output was captured from real runs on 2026-12-22 and shown as a page so it could be screenshotted.
+
+| Docker Compose: stack running | Docker Compose: end-to-end test |
+|---|---|
+| ![](docs/screenshots/10-compose-up.png) | ![](docs/screenshots/11-compose-e2e.png) |
+| **Kubernetes: pods, services, PVC, ConfigMaps, Secret** | **Kubernetes: using the app + QR + validation counter** |
+| ![](docs/screenshots/12-k8s-objects.png) | ![](docs/screenshots/13-k8s-app-usage.png) |
+| **Kubernetes: logs (service-to-service call)** | **Kubernetes: scaling to 2 replicas** |
+| ![](docs/screenshots/14-k8s-logs.png) | ![](docs/screenshots/15-k8s-scaling.png) |
+| **Kubernetes: pod recovery + PVC persistence** | **GitHub: pull requests** |
+| ![](docs/screenshots/16-k8s-recovery-pvc.png) | ![](docs/screenshots/17-github-pull-requests.png) |
+| **GitHub: PR review with failing CI (#6)** | **GitHub: commits by each account** |
+| ![](docs/screenshots/18-github-pr6-review-ci.png) | ![](docs/screenshots/19-github-commits.png) |
+| **GitHub: contributions of the four accounts** | |
+| ![](docs/screenshots/20-github-contributors.png) | |
+
+Registry links: [transit-booking-service](https://hub.docker.com/r/mehdiaeb/transit-booking-service/tags), [transit-validation-service](https://hub.docker.com/r/mehdiaeb/transit-validation-service/tags).
+
+## 12. Technical report
+
+The final technical report (PDF) is [docs/report/Smart-Transit-Technical-Report.pdf](docs/report/Smart-Transit-Technical-Report.pdf).
+
+## 13. Acknowledgements
+
+As section 10 of the assignment allows, this project used outside help, acknowledged here:
+
+- **AI assistant:** Claude (Anthropic) was used to help write the code, configuration and documentation, and to script the GitHub workflow and the Jenkins demonstrations. The developer is responsible for all of it and must be able to explain every part during the defense.
+- **Official documentation:** FastAPI, Docker, Docker Compose, Jenkins Pipeline, Kubernetes and Minikube.
+- **Open-source libraries:** FastAPI, Uvicorn, psycopg, qrcode, httpx, prometheus-client, pytest.
