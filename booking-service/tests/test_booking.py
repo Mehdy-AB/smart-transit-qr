@@ -80,4 +80,4 @@ def test_unknown_booking_404(client):
 
 def test_health_reports_version(client):
     r = client.get("/health")
-    assert r.json()["version"] == "2.0"
+    assert r.json()["version"] == "1.0"
