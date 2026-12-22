@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Smart Transit & QR Ticketing System: Technical Report</title>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #1f2328; max-width: 900px; margin: 0 auto; }
+  h1 { font-size: 22pt; margin: 0 0 4px; }
+  h2 { font-size: 14pt; border-bottom: 2px solid #0969da; padding-bottom: 3px; margin: 22px 0 8px; break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0; font-size: 9.5pt; break-inside: avoid; }
+  th, td { border: 1px solid #d0d7de; padding: 4px 7px; text-align: left; vertical-align: top; }
+  th { background: #f6f8fa; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #f6f8fa; padding: 0 3px; border-radius: 3px; }
+  pre { font-family: Consolas, monospace; font-size: 8.5pt; background: #f6f8fa; border: 1px solid #d0d7de; padding: 8px; white-space: pre-wrap; break-inside: avoid; }
+  figure { margin: 10px 0; text-align: center; break-inside: avoid; }
+  figure img { max-width: 100%; border: 1px solid #d0d7de; }
+  figcaption { font-size: 8.5pt; color: #59636e; margin-top: 3px; }
+  .cover { text-align: center; padding: 40px 0 20px; border-bottom: 1px solid #d0d7de; margin-bottom: 10px; }
+  .cover .sub { color: #59636e; font-size: 11pt; }
+  .mermaid { text-align: center; break-inside: avoid; } .mermaid svg { max-height: 380px; }
+  .two { display: flex; gap: 10px; } .two figure { flex: 1; }
+  .pb { break-before: page; }
+  .note { background: #fff8c5; border: 1px solid #d4a72c; padding: 6px 9px; font-size: 9.5pt; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>Smart Transit &amp; QR Ticketing System</h1>
+  <div class="sub">DevOps &amp; Cloud Computing: Final Project (Project 2)<br>
+  Design and automated deployment of a cloud-native application<br>
+  Repository: <code>https://github.com/Mehdy-AB/smart-transit-qr</code> · Report date: 22 December 2026</div>
+</div>
+
+<h2>1. Introduction</h2>
+<p>This project builds a simplified public-transport ticketing system and, above all, the DevOps workflow around it.
+A passenger books a trip and gets a ticket with a unique QR code. A scanner validates the ticket, and the same ticket can only be used once.
+As the assignment asks, the focus is on the delivery chain rather than on a complex application:</p>
+<p style="text-align:center"><b>Code → GitHub → Jenkins → Automated tests → Docker images → Docker Hub → Kubernetes → Monitoring</b></p>
+<p>The project was developed by one developer using four GitHub accounts, one per team role (section 5).</p>
+
+<h2>2. The application</h2>
+<table>
+<tr><th>Functionality (assignment)</th><th>Implementation</th></tr>
+<tr><td>Create a passenger booking</td><td><code>POST /bookings</code> on booking-service (name, origin, destination, travel date). Origin = destination is refused (422).</td></tr>
+<tr><td>Generate a unique QR code per ticket</td><td>Each booking gets a UUID <code>ticket_code</code>. <code>GET /bookings/{id}/qr</code> returns it as a PNG QR code.</td></tr>
+<tr><td>Validate a ticket using its QR code</td><td><code>POST /validate {"ticket_code": ...}</code> on validation-service.</td></tr>
+<tr><td>Prevent reuse</td><td>First scan <b>ACCEPTED</b>; later scans <b>REJECTED</b>; unknown code <b>404</b> (stored as INVALID); booking-service unreachable gives <b>503</b>.</td></tr>
+<tr><td>Store bookings and validations</td><td>PostgreSQL tables <code>bookings</code> and <code>validations</code>. Every attempt is stored; <code>GET /validations</code> returns the history.</td></tr>
+<tr><td>Monitor the number of validations</td><td>Prometheus counter <code>ticket_validations_total{result}</code> at <code>/metrics/</code>.</td></tr>
+</table>
+<p>Payment is simulated, as the assignment allows. The demo interface is the Swagger UI (<code>/docs</code>) of each service.</p>
+
+<h3>Service communication and reuse protection</h3>
+<p>validation-service calls <code>GET http://booking-service:8000/internal/tickets/{code}</code>, using the Compose service name or the Kubernetes Service DNS name (from the <code>BOOKING_SERVICE_URL</code> setting).
+If the ticket exists, it is marked as used with one atomic SQL statement:</p>
+<pre>UPDATE bookings SET used = TRUE, used_at = now()
+WHERE ticket_code = $1 AND used = FALSE RETURNING id;</pre>
+<p>If no row comes back, the ticket was already used. Because the check and the update happen in a single statement, two scanners
+validating the same ticket at the same moment cannot both get ACCEPTED.</p>
+
+<h2>3. Architecture</h2>
+<div class="mermaid">
+flowchart LR
+    user([Passenger / Swagger]) -->|POST /bookings<br/>GET /bookings/id/qr| B
+    scanner([Scanner / Swagger]) -->|POST /validate| V
+    V -->|GET /internal/tickets/code<br/>HTTP, by service name| B
+    B[booking-service<br/>FastAPI :8000] -->|SQL| DB[(PostgreSQL 16<br/>volume / PVC)]
+    V[validation-service<br/>FastAPI :8001] -->|atomic UPDATE + INSERT| DB
+</div>
+<p style="text-align:center;font-size:8.5pt;color:#59636e">Figure 1. Application services and communication paths</p>
+
+<div class="mermaid">
+flowchart TB
+    client([Browser / curl]) -->|NodePort 30080 / port-forward| BS
+    client -->|NodePort 30081 / port-forward| VS
+    jenkins[Jenkins on the host<br/>kubectl + kubeconfig] -.->|kubectl apply, rollout status| ns
+    subgraph ns[Minikube, namespace transit]
+        BS[Service booking-service] --> BP[Deployment booking-service<br/>image :git-sha]
+        VS[Service validation-service] --> VP[Deployment validation-service<br/>1-2 replicas]
+        VP -->|http://booking-service:8000| BS
+        BP --> PS[Service postgres ClusterIP]
+        VP --> PS
+        PS --> PG[Deployment postgres] --- PVC[(PVC 1Gi)]
+        CM[ConfigMaps] -.-> BP & VP & PG
+        SEC[Secret db-secret] -.-> BP & VP & PG
+    end
+</div>
+<p style="text-align:center;font-size:8.5pt;color:#59636e">Figure 2. Deployment environment on Kubernetes (Minikube, Docker driver, Windows 10)</p>
+
+<h2>4. Technologies</h2>
+<table>
+<tr><th>Area</th><th>Technology</th></tr>
+<tr><td>Services</td><td>Python 3.12, FastAPI, Uvicorn, <code>qrcode</code>, <code>httpx</code>, <code>psycopg</code> 3, <code>prometheus-client</code></td></tr>
+<tr><td>Database</td><td>PostgreSQL 16 (official <code>postgres:16-alpine</code> image)</td></tr>
+<tr><td>Tests</td><td>pytest + FastAPI <code>TestClient</code> (database and HTTP client replaced by fakes)</td></tr>
+<tr><td>Containers</td><td>Docker, Docker Compose v2</td></tr>
+<tr><td>CI/CD</td><td>Jenkins 2.580.3 (declarative <code>Jenkinsfile</code>), plus GitHub Actions for checks on pull requests</td></tr>
+<tr><td>Registry</td><td>Docker Hub (<code>mehdiaeb/transit-booking-service</code>, <code>mehdiaeb/transit-validation-service</code>)</td></tr>
+<tr><td>Orchestration</td><td>Kubernetes v1.37 on Minikube v1.39 (Docker driver), kubectl</td></tr>
+</table>
+
+<h2>5. Team organisation and Git workflow</h2>
+<p>One developer used four GitHub accounts, each with its own role, branches and pull requests. Commits are attributed to each account in the Git history.</p>
+<table>
+<tr><th>Account</th><th>Role</th><th>Main contributions</th><th>PRs</th></tr>
+<tr><td>Mehdy-AB</td><td>Application/API developer</td><td>booking-service, validation-service, service communication, documentation</td><td>#1, #2, #10, #12–#15</td></tr>
+<tr><td>cheihkaouimahdii-hub</td><td>Database and storage</td><td>Schema (<code>db/init.sql</code>), <code>.env.example</code>, Postgres Deployment, PVC, init ConfigMap</td><td>#3</td></tr>
+<tr><td>ingthiziri-gl</td><td>Containerization</td><td>Dockerfiles, <code>.dockerignore</code>, <code>docker-compose.yml</code>, network and volume</td><td>#4</td></tr>
+<tr><td>mangougang-byte</td><td>CI/CD and Kubernetes</td><td>Tests, GitHub Actions, Jenkinsfile, k8s manifests, <code>deploy.ps1</code></td><td>#5–#9, #11</td></tr>
+</table>
+<p><b>Branches:</b> <code>main</code> (release; Jenkins deploys it), <code>dev</code> (integration), and feature branches (<code>feature/*</code>, <code>fix/*</code>, <code>docs/*</code>, <code>demo/*</code>).
+Every feature PR into <code>dev</code> was reviewed and merged by a <i>different</i> account, after GitHub Actions passed. <code>dev</code> was merged into <code>main</code> with the release PR #11 (tag <code>v1.0</code>).
+PRs #12–#15 went straight to <code>main</code> for the Jenkins demonstrations (section 7). In total, 15 pull requests were merged. No secret was ever committed: <code>.env</code> is ignored by Git, and the Kubernetes Secret is created with a command.</p>
+<div class="two">
+<figure><img src="../screenshots/17-github-pull-requests.png"><figcaption>Figure 3. Merged pull requests, by different accounts</figcaption></figure>
+<figure><img src="../screenshots/18-github-pr6-review-ci.png" style="max-height:520px;object-fit:cover;object-position:top"><figcaption>Figure 4. PR #6: CI fails, reviewer requests changes, fix, then merge</figcaption></figure>
+</div>
+
+<h2>6. Docker configuration</h2>
+<ul>
+<li><b>One Dockerfile per custom service</b>, based on <code>python:3.12-slim</code>. Dependencies are installed before the code is copied, so that layer is cached. The container runs as a <b>non-root user</b> (UID 10001) and has a <code>HEALTHCHECK</code> on <code>/health</code>. A <code>.dockerignore</code> keeps tests and caches out of the image.</li>
+<li><b>Official image</b> <code>postgres:16-alpine</code> for the database.</li>
+<li><b>Configuration by environment variables</b>: <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_NAME</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code>, <code>BOOKING_SERVICE_URL</code>, <code>LOG_LEVEL</code>. Passwords come from <code>.env</code> and are never hard-coded.</li>
+<li><b><code>docker-compose.yml</code></b>: three services on the <code>transit-net</code> bridge network, reachable by name (<code>postgres</code>, <code>booking-service</code>). <code>depends_on: service_healthy</code> waits for <code>pg_isready</code>. <code>db/init.sql</code> is mounted into <code>docker-entrypoint-initdb.d</code>. The <code>pgdata</code> named volume keeps the data across <code>docker compose down/up</code>.</li>
+</ul>
+<figure><img src="../screenshots/11-compose-e2e.png" style="max-height:400px;object-fit:cover;object-position:top"><figcaption>Figure 5. Docker Compose end-to-end run: booking, QR, ACCEPTED, REJECTED, 404, and the validation counter</figcaption></figure>
+
+<h2>7. CI/CD workflow</h2>
+<h3>7.1 Jenkins pipeline</h3>
+<p>Jenkins runs on the Windows host as the developer's user, so it can use Docker Desktop, Python and the Minikube certificates. The job is <i>Pipeline script from SCM</i> on <code>main</code>.
+<code>pollSCM('H/2 * * * *')</code> checks GitHub every 2 minutes, so every push or merge to <code>main</code> starts a build automatically. Credentials are kept in Jenkins, not in the code: <code>dockerhub-creds</code> (Docker Hub access token) and <code>kubeconfig</code> (secret file).</p>
+<table>
+<tr><th>#</th><th>Stage</th><th>What it does</th></tr>
+<tr><td>1</td><td>Checkout</td><td><code>checkout scm</code>; stores the short Git SHA in <code>GIT_SHORT</code></td></tr>
+<tr><td>2</td><td>Build</td><td>Creates a virtualenv and installs the dependencies of both services</td></tr>
+<tr><td>3</td><td>Test</td><td>pytest for each service, with JUnit reports. A failing test exits non-zero and Jenkins skips every later stage.</td></tr>
+<tr><td>4</td><td>Build Docker Images</td><td><code>docker build -t &lt;user&gt;/transit-&lt;service&gt;:&lt;git-sha&gt;</code></td></tr>
+<tr><td>5</td><td>Tag Images</td><td>Adds <code>build-&lt;N&gt;</code> and <code>latest</code>. The version that gets deployed is the Git SHA.</td></tr>
+<tr><td>6</td><td>Push Images</td><td><code>docker login --password-stdin</code> with the credential, <code>docker push --all-tags</code>, then <code>docker logout</code></td></tr>
+<tr><td>7</td><td>Deploy</td><td><code>scripts/deploy.ps1</code> applies the manifests, swaps the image placeholders for <code>:&lt;git-sha&gt;</code>, and waits for <code>kubectl rollout status</code>. A rollout that never becomes ready fails the build.</td></tr>
+</table>
+
+<h3>7.2 Mandatory demonstrations (real runs on 22/12/2026)</h3>
+<table>
+<tr><th>Build</th><th>Trigger</th><th>Result</th></tr>
+<tr><td>#1</td><td>Manual first run</td><td>SUCCESS: 13 tests passed, images <code>:ae9fc7b</code> pushed, deployed to Minikube</td></tr>
+<tr><td>#2</td><td>SCM change: PR #12 breaks <code>test_second_scan_is_rejected</code> on purpose</td><td>FAILURE at <b>Test</b>. Build/Tag/Push/Deploy <b>skipped</b>; pods stayed on <code>:ae9fc7b</code>.</td></tr>
+<tr><td>#3</td><td>SCM change: PR #13 reverts it</td><td>SUCCESS: deployed <code>:165f120</code></td></tr>
+<tr><td>#4</td><td>SCM change: PR #14 changes <code>APP_VERSION</code> to 1.1</td><td>SUCCESS: deployed <code>:f04adc4</code>; Swagger on Kubernetes went from 1.0 to 1.1</td></tr>
+</table>
+<div class="two">
+<figure><img src="../screenshots/01-jenkins-build1-success.png"><figcaption>Figure 6. Build #1: all 7 stages successful</figcaption></figure>
+<figure><img src="../screenshots/03-jenkins-build2-test-failed.png"><figcaption>Figure 7. Build #2: Test failed, later stages skipped</figcaption></figure>
+</div>
+<div class="two">
+<figure><img src="../screenshots/05-k8s-booking-before-update-v1.0.png" style="max-height:200px;object-fit:cover;object-position:top"><figcaption>Figure 8. Before the update: v1.0</figcaption></figure>
+<figure><img src="../screenshots/07-k8s-booking-after-update-v1.1.png" style="max-height:200px;object-fit:cover;object-position:top"><figcaption>Figure 9. After Jenkins build #4: v1.1</figcaption></figure>
+</div>
+
+<h3>7.3 GitHub Actions (pull request checks)</h3>
+<p><code>.github/workflows/ci.yml</code> runs on every PR and every push to <code>dev</code>/<code>main</code>: pytest for each service, then <code>docker build</code> of both images (only if the tests pass), then <code>docker compose config</code>.
+It never pushes or deploys. That is Jenkins' job, because only Jenkins can reach the local cluster.</p>
+
+<h2>8. Container registry and image versioning</h2>
+<p>Each Jenkins build pushes every image with three tags: the <b>Git short SHA</b> (the version actually deployed, e.g. <code>f04adc4</code>), <code>build-&lt;N&gt;</code> (the Jenkins build number), and <code>latest</code>, which is only a convenience.
+Because the Deployment uses the SHA tag, every change produces a new pod template and a rolling update. It also makes it easy to see which commit is running (<code>kubectl get deploy -o wide</code>) and to roll back.</p>
+<figure><img src="../screenshots/09-dockerhub-tags.png" style="max-height:330px;object-fit:cover;object-position:top"><figcaption>Figure 10. Docker Hub: SHA and build-number tags pushed by Jenkins</figcaption></figure>
+
+<h2>9. Kubernetes deployment</h2>
+<table>
+<tr><th>Object</th><th>Purpose</th></tr>
+<tr><td>Namespace <code>transit</code></td><td>Isolates the project</td></tr>
+<tr><td>Deployments booking-service, validation-service, postgres</td><td>One per service; readiness and liveness probes on <code>/health</code>; CPU and memory requests and limits on every container</td></tr>
+<tr><td>Services</td><td>booking-service NodePort 30080, validation-service NodePort 30081, postgres ClusterIP. The Service DNS names are used for internal calls.</td></tr>
+<tr><td>ConfigMap <code>transit-config</code></td><td>Non-sensitive settings: DB host and port, booking URL, log level</td></tr>
+<tr><td>ConfigMap <code>postgres-init</code></td><td>Database schema, run on first start</td></tr>
+<tr><td>Secret <code>db-secret</code></td><td>DB name, user and password, created with <code>kubectl create secret</code> and never stored in Git</td></tr>
+<tr><td>PVC <code>postgres-data</code> (1Gi)</td><td>Keeps the database when the pod restarts</td></tr>
+</table>
+<h3>Required demonstrations</h3>
+<table>
+<tr><th>Demonstration</th><th>Result</th></tr>
+<tr><td>Access and use the application</td><td>Booking created through port-forward, QR code retrieved (Figure 11)</td></tr>
+<tr><td>Communication between services</td><td>First scan ACCEPTED, second REJECTED; logs show <code>GET http://booking-service:8000/internal/tickets/…</code></td></tr>
+<tr><td>Scale a stateless service to 2 replicas</td><td><code>kubectl scale deployment validation-service --replicas=2</code>, then 2/2 Running</td></tr>
+<tr><td>Pod recovery</td><td>Deleted the booking-service pod; a new pod was Ready in about 7 s</td></tr>
+<tr><td>Data survives a restart</td><td>Deleted the postgres pod; both bookings were still present (PVC)</td></tr>
+<tr><td>Update through Jenkins</td><td>Build #4, section 7.2</td></tr>
+</table>
+<div class="two">
+<figure><img src="../screenshots/13-k8s-app-usage.png" style="max-height:470px;object-fit:cover;object-position:top"><figcaption>Figure 11. Using the app on Kubernetes</figcaption></figure>
+<figure><img src="../screenshots/16-k8s-recovery-pvc.png" style="max-height:470px;object-fit:cover;object-position:top"><figcaption>Figure 12. Pod recovery and PVC persistence</figcaption></figure>
+</div>
+
+<h2>10. Testing</h2>
+<ul>
+<li><b>Unit/API tests (13):</b> 7 for booking-service (health, version, unique ticket codes, origin = destination refused, PNG QR, internal lookup, 404 cases) and 6 for validation-service (first scan ACCEPTED, second REJECTED, unknown code 404 + INVALID recorded, booking-service down gives 503, history order). The database and the HTTP client are replaced by fakes, so tests run in seconds without PostgreSQL. They run in Jenkins (JUnit reports) and in GitHub Actions.</li>
+<li><b>Integration tests:</b> the end-to-end scenario run by hand on Docker Compose and on Kubernetes (Figures 5 and 11).</li>
+<li><b>Pipeline tests:</b> a deliberately failing test was shown to block deployment, in Jenkins (build #2) and in GitHub Actions (PR #6).</li>
+</ul>
+
+<h2>11. Monitoring and observability</h2>
+<p>Basic monitoring uses <code>docker compose logs</code> and <code>kubectl logs</code>; <code>kubectl get pods</code>, <code>describe</code> and <code>rollout history</code>; the Docker <code>HEALTHCHECK</code>; and the Kubernetes probes.
+Both services expose Prometheus metrics at <code>/metrics/</code>. The Project 2 requirement "monitor the number of ticket validations" is covered by <code>ticket_validations_total{result="ACCEPTED|REJECTED|INVALID"}</code>, and <code>bookings_created_total</code> counts bookings.
+The pods carry <code>prometheus.io/scrape</code> annotations, but a Prometheus/Grafana server (optional bonus) was <b>not</b> deployed.</p>
+<figure><img src="../screenshots/14-k8s-logs.png" style="max-height:230px;object-fit:cover;object-position:top"><figcaption>Figure 13. Container logs on Kubernetes</figcaption></figure>
+
+<h2>12. Difficulties encountered</h2>
+<table>
+<tr><th>Problem</th><th>Cause</th><th>Solution</th></tr>
+<tr><td><code>deploy.ps1</code> failed at the very end, after a successful deploy</td><td>PowerShell turned <code>pods,svc,pvc</code> into an array, so kubectl looked for pods named "svc" and "pvc"</td><td>Quoted the argument: <code>get "pods,svc,pvc"</code> (separate commit in PR #7)</td></tr>
+<tr><td>Collaborator accounts could not push or open PRs</td><td>Fine-grained personal access tokens only work on repositories owned by the token's own account</td><td>Used classic tokens with the <code>repo</code> and <code>workflow</code> scopes</td></tr>
+<tr><td>A test would have broken the "application update" demo</td><td>The health test had the version <code>"1.0"</code> hard-coded</td><td>PR #9: compare with <code>APP_VERSION</code>; build #4 then passed with 1.1</td></tr>
+<tr><td>Jenkins did not react to the first pushes</td><td><code>pollSCM</code> in a Jenkinsfile is only registered after the pipeline has run once</td><td>Ran build #1 by hand; builds #2–#5 then started by themselves</td></tr>
+<tr><td>Jenkins had to reach Docker and Minikube</td><td>A Jenkins Windows service runs as another user, without the Docker context or the Minikube certificates</td><td>Ran Jenkins as the developer's user; uploaded the kubeconfig as a secret-file credential</td></tr>
+<tr><td><code>minikube service</code> blocks the terminal on Windows</td><td>The Docker driver needs a tunnel that stays open</td><td>Used <code>kubectl port-forward</code>; restarted it after each rollout, because it is attached to one pod</td></tr>
+<tr><td>First <code>docker login</code> failed</td><td>Temporary DNS error</td><td>Retried; it worked</td></tr>
+<tr><td>Manual scaling is lost after a deploy</td><td><code>deploy.ps1</code> re-applies the manifest, which has <code>replicas: 1</code></td><td>Known limitation. The fix would be to set <code>replicas: 2</code> in the manifest or add an HPA.</td></tr>
+<tr><td><code>docker push --all-tags</code> re-pushes old tags</td><td>It pushes every local tag of the repository (the old <code>v1.0</code> too)</td><td>Harmless (same digest). Pushing the explicit tags would be cleaner.</td></tr>
+</table>
+
+<h2>13. Conclusion</h2>
+<p>The project meets the mandatory requirements: two independently deployable services that talk to each other and share a PostgreSQL database, Docker and Docker Compose with networking and a volume, a 7-stage Jenkins pipeline triggered by changes to <code>main</code>, versioned images on Docker Hub, and a Kubernetes deployment with ConfigMaps, a Secret, a PVC, scaling and self-healing.
+The pipeline was shown to deploy a real update, and to refuse to deploy when a test fails. Possible next steps are a Prometheus/Grafana stack with an alert on failed validations, a Horizontal Pod Autoscaler, and image vulnerability scanning in the pipeline.</p>
+
+<h3>Acknowledgements</h3>
+<p>As section 10 of the assignment requires, outside help is acknowledged here. An AI assistant (Claude, by Anthropic) was used to help write the code, configuration and documentation, and to script the GitHub workflow and the Jenkins demonstrations.
+Official documentation for FastAPI, Docker, Jenkins, Kubernetes and Minikube was also used. The developer is responsible for every part of the project and can explain it during the defense.</p>
+
+<script>mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { useMaxWidth: true } });</script>
+</body>
+</html>
