@@ -1,6 +1,6 @@
 -- Smart Transit database schema.
 -- Runs automatically the first time the PostgreSQL data volume is created.
--- Keep in sync with k8s/postgres-init-configmap.yaml.
+-- Keep in sync with k8s/02-postgres-init-configmap.yaml.
 
 CREATE TABLE IF NOT EXISTS bookings (
     id             SERIAL PRIMARY KEY,
