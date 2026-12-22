@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.db import get_repo
-from app.main import app
+from app.main import APP_VERSION, app
 
 
 class FakeRepo:
@@ -80,4 +80,4 @@ def test_unknown_booking_404(client):
 
 def test_health_reports_version(client):
     r = client.get("/health")
-    assert r.json()["version"] == "1.0"
+    assert r.json()["version"] == APP_VERSION
