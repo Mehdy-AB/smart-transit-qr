@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from .db import BookingRepository, get_repo
 
-APP_VERSION = "1.0"
+APP_VERSION = "1.1"
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
 log = logging.getLogger("booking-service")
