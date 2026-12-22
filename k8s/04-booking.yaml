@@ -1,0 +1,59 @@
+# IMAGE_PLACEHOLDER is replaced by scripts/deploy.ps1 with <user>/transit-booking-service:<git-sha>
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booking-service
+  namespace: transit
+  labels: { app: booking-service }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: booking-service }
+  template:
+    metadata:
+      labels: { app: booking-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: /metrics/
+    spec:
+      containers:
+        - name: booking-service
+          image: BOOKING_IMAGE_PLACEHOLDER
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: transit-config
+          env:
+            - name: DB_NAME
+              valueFrom: { secretKeyRef: { name: db-secret, key: POSTGRES_DB } }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: db-secret, key: POSTGRES_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-secret, key: POSTGRES_PASSWORD } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 300m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: booking-service
+  namespace: transit
+spec:
+  type: NodePort
+  selector: { app: booking-service }
+  ports:
+    - port: 8000
+      targetPort: 8000
+      nodePort: 30080

@@ -1,0 +1,59 @@
+# VALIDATION_IMAGE_PLACEHOLDER is replaced by scripts/deploy.ps1 with <user>/transit-validation-service:<git-sha>
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: validation-service
+  namespace: transit
+  labels: { app: validation-service }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: validation-service }
+  template:
+    metadata:
+      labels: { app: validation-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8001"
+        prometheus.io/path: /metrics/
+    spec:
+      containers:
+        - name: validation-service
+          image: VALIDATION_IMAGE_PLACEHOLDER
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8001
+          envFrom:
+            - configMapRef:
+                name: transit-config
+          env:
+            - name: DB_NAME
+              valueFrom: { secretKeyRef: { name: db-secret, key: POSTGRES_DB } }
+            - name: DB_USER
+              valueFrom: { secretKeyRef: { name: db-secret, key: POSTGRES_USER } }
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: db-secret, key: POSTGRES_PASSWORD } }
+          readinessProbe:
+            httpGet: { path: /health, port: 8001 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8001 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits:   { cpu: 300m, memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: validation-service
+  namespace: transit
+spec:
+  type: NodePort
+  selector: { app: validation-service }
+  ports:
+    - port: 8001
+      targetPort: 8001
+      nodePort: 30081
