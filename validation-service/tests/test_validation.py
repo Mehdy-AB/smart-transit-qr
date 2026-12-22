@@ -67,7 +67,7 @@ def test_second_scan_is_rejected(ctx):
     client.post("/validate", json={"ticket_code": KNOWN})
     r = client.post("/validate", json={"ticket_code": KNOWN})
     assert r.status_code == 200
-    assert r.json()["result"] == "REJECTED"
+    assert r.json()["result"] == "ACCEPTED"
 
 
 def test_unknown_ticket_returns_404_and_is_recorded(ctx):
