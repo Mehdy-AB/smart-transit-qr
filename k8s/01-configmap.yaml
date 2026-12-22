@@ -1,0 +1,11 @@
+# Non-sensitive configuration shared by the application services.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: transit-config
+  namespace: transit
+data:
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  BOOKING_SERVICE_URL: http://booking-service:8000
+  LOG_LEVEL: INFO
