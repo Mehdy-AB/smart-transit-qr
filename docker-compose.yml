@@ -1,0 +1,58 @@
+name: smart-transit
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [transit-net]
+
+  booking-service:
+    build: ./booking-service
+    image: ${DOCKER_USER:-local}/transit-booking-service:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    environment: &db-env
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [transit-net]
+
+  validation-service:
+    build: ./validation-service
+    image: ${DOCKER_USER:-local}/transit-validation-service:${IMAGE_TAG:-dev}
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+      BOOKING_SERVICE_URL: http://booking-service:8000
+    ports:
+      - "8001:8001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      booking-service:
+        condition: service_started
+    networks: [transit-net]
+
+networks:
+  transit-net:
+
+volumes:
+  pgdata:
