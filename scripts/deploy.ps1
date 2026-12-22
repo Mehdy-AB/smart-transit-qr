@@ -50,5 +50,5 @@ Invoke-Kubectl -n $Namespace rollout status deployment/postgres --timeout=180s
 Invoke-Kubectl -n $Namespace rollout status deployment/booking-service --timeout=180s
 Invoke-Kubectl -n $Namespace rollout status deployment/validation-service --timeout=180s
 
-Invoke-Kubectl -n $Namespace get pods,svc,pvc -o wide
+Invoke-Kubectl -n $Namespace get "pods,svc,pvc" -o wide
 Write-Host "Deployment of $Tag finished."
