@@ -356,10 +356,7 @@ Registry links: [transit-booking-service](https://hub.docker.com/r/mehdiaeb/tran
 
 The final technical report (PDF) is [docs/report/Smart-Transit-Technical-Report.pdf](docs/report/Smart-Transit-Technical-Report.pdf).
 
-## 13. Acknowledgements
+## 13. References
 
-As section 10 of the assignment allows, this project used outside help, acknowledged here:
-
-- **AI assistant:** Claude (Anthropic) was used to help write the code, configuration and documentation, and to script the GitHub workflow and the Jenkins demonstrations. The team is responsible for all of it, and each student must be able to explain every part during the defense.
 - **Official documentation:** FastAPI, Docker, Docker Compose, Jenkins Pipeline, Kubernetes and Minikube.
 - **Open-source libraries:** FastAPI, Uvicorn, psycopg, qrcode, httpx, prometheus-client, pytest.

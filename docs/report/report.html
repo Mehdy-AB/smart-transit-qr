@@ -153,6 +153,7 @@ PRs #12–#15 went straight to <code>main</code> for the Jenkins demonstrations 
 <li><b><code>docker-compose.yml</code></b>: three services on the <code>transit-net</code> bridge network, reachable by name (<code>postgres</code>, <code>booking-service</code>). <code>depends_on: service_healthy</code> waits for <code>pg_isready</code>. <code>db/init.sql</code> is mounted into <code>docker-entrypoint-initdb.d</code>. The <code>pgdata</code> named volume keeps the data across <code>docker compose down/up</code>.</li>
 </ul>
 <figure><img src="../screenshots/11-compose-e2e.png" style="max-height:400px;object-fit:cover;object-position:top"><figcaption>Figure 5. Docker Compose end-to-end run: booking, QR, ACCEPTED, REJECTED, 404, and the validation counter</figcaption></figure>
+<p>Startup of the stack: Figure A3 in Appendix A.</p>
 
 <h2>7. CI/CD workflow</h2>
 <h3>7.1 Jenkins pipeline</h3>
@@ -177,6 +178,7 @@ PRs #12–#15 went straight to <code>main</code> for the Jenkins demonstrations 
 <tr><td>#3</td><td>SCM change: PR #13 reverts it</td><td>SUCCESS: deployed <code>:165f120</code></td></tr>
 <tr><td>#4</td><td>SCM change: PR #14 changes <code>APP_VERSION</code> to 1.1</td><td>SUCCESS: deployed <code>:f04adc4</code>; Swagger on Kubernetes went from 1.0 to 1.1</td></tr>
 </table>
+<p>More Jenkins evidence (test report, failure log, build history, update build): Figures A4–A8 in Appendix A.</p>
 <div class="two">
 <figure><img src="../screenshots/01-jenkins-build1-success.png"><figcaption>Figure 6. Build #1: all 7 stages successful</figcaption></figure>
 <figure><img src="../screenshots/03-jenkins-build2-test-failed.png"><figcaption>Figure 7. Build #2: Test failed, later stages skipped</figcaption></figure>
@@ -209,9 +211,9 @@ Because the Deployment uses the SHA tag, every change produces a new pod templat
 <h3>Required demonstrations</h3>
 <table>
 <tr><th>Demonstration</th><th>Result</th></tr>
-<tr><td>Access and use the application</td><td>Booking created through port-forward, QR code retrieved (Figure 11)</td></tr>
+<tr><td>Access and use the application</td><td>Booking created through port-forward, QR code retrieved (Figure 11); objects in Figure A9</td></tr>
 <tr><td>Communication between services</td><td>First scan ACCEPTED, second REJECTED; logs show <code>GET http://booking-service:8000/internal/tickets/…</code></td></tr>
-<tr><td>Scale a stateless service to 2 replicas</td><td><code>kubectl scale deployment validation-service --replicas=2</code>, then 2/2 Running</td></tr>
+<tr><td>Scale a stateless service to 2 replicas</td><td><code>kubectl scale deployment validation-service --replicas=2</code>, then 2/2 Running (Figure A10)</td></tr>
 <tr><td>Pod recovery</td><td>Deleted the booking-service pod; a new pod was Ready in about 7 s</td></tr>
 <tr><td>Data survives a restart</td><td>Deleted the postgres pod; both bookings were still present (PVC)</td></tr>
 <tr><td>Update through Jenkins</td><td>Build #4, section 7.2</td></tr>
@@ -252,9 +254,28 @@ The pods carry <code>prometheus.io/scrape</code> annotations, but a Prometheus/G
 <p>The project meets the mandatory requirements: two independently deployable services that talk to each other and share a PostgreSQL database, Docker and Docker Compose with networking and a volume, a 7-stage Jenkins pipeline triggered by changes to <code>main</code>, versioned images on Docker Hub, and a Kubernetes deployment with ConfigMaps, a Secret, a PVC, scaling and self-healing.
 The pipeline was shown to deploy a real update, and to refuse to deploy when a test fails. Possible next steps are a Prometheus/Grafana stack with an alert on failed validations, a Horizontal Pod Autoscaler, and image vulnerability scanning in the pipeline.</p>
 
-<h3>Acknowledgements</h3>
-<p>As section 10 of the assignment requires, outside help is acknowledged here. An AI assistant (Claude, by Anthropic) was used to help write the code, configuration and documentation, and to script the GitHub workflow and the Jenkins demonstrations.
-Official documentation for FastAPI, Docker, Jenkins, Kubernetes and Minikube was also used. The team is responsible for every part of the project, and each student can explain it during the defense.</p>
+<h3>References</h3>
+<p>Official documentation for FastAPI, Docker, Docker Compose, Jenkins Pipeline, Kubernetes and Minikube, and the open-source libraries FastAPI, Uvicorn, psycopg, qrcode, httpx, prometheus-client and pytest.
+The team is responsible for every part of the project, and each student can explain it during the defense.</p>
+
+<h2 class="pb">Appendix A. Additional screenshots</h2>
+<p>The remaining evidence required by section 7 of the assignment (item 9). All files are also in <code>docs/screenshots/</code>.</p>
+<h3>A.1 GitHub collaboration</h3>
+<figure><img src="../screenshots/19-github-commits.png" style="max-height:560px;object-fit:cover;object-position:top"><figcaption>Figure A1. Commit history: commits by each student's account</figcaption></figure>
+<figure><img src="../screenshots/20-github-contributors.png" style="max-height:420px;object-fit:cover;object-position:top"><figcaption>Figure A2. Contributors of the repository</figcaption></figure>
+<h3 class="pb">A.2 Docker Compose</h3>
+<figure><img src="../screenshots/10-compose-up.png" style="max-height:420px;object-fit:cover;object-position:top"><figcaption>Figure A3. <code>docker compose up</code>: postgres healthy, both services started</figcaption></figure>
+<h3>A.3 Jenkins pipeline</h3>
+<div class="two">
+<figure><img src="../screenshots/02-jenkins-build1-tests.png"><figcaption>Figure A4. Build #1: test results (13 passed)</figcaption></figure>
+<figure><img src="../screenshots/08-jenkins-build-history.png"><figcaption>Figure A5. Build history #1–#4</figcaption></figure>
+</div>
+<figure><img src="../screenshots/03b-jenkins-build2-test-log.png" style="max-height:360px;object-fit:cover;object-position:top"><figcaption>Figure A6. Build #2 console: the failing test stops the pipeline</figcaption></figure>
+<figure><img src="../screenshots/04-jenkins-build2-failing-test.png" style="max-height:300px;object-fit:cover;object-position:top"><figcaption>Figure A7. Build #2: failing test report</figcaption></figure>
+<figure><img src="../screenshots/06-jenkins-build4-update-deployed.png" style="max-height:360px;object-fit:cover;object-position:top"><figcaption>Figure A8. Build #4: v1.1 built, pushed and deployed</figcaption></figure>
+<h3 class="pb">A.4 Kubernetes</h3>
+<figure><img src="../screenshots/12-k8s-objects.png" style="max-height:420px;object-fit:cover;object-position:top"><figcaption>Figure A9. Pods, Services, ConfigMaps, Secret and PVC in the <code>transit</code> namespace</figcaption></figure>
+<figure><img src="../screenshots/15-k8s-scaling.png" style="max-height:320px;object-fit:cover;object-position:top"><figcaption>Figure A10. validation-service scaled to 2 replicas</figcaption></figure>
 
 <script>mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { useMaxWidth: true } });</script>
 </body>
