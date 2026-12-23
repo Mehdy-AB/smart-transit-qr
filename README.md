@@ -7,14 +7,14 @@ DevOps & Cloud Computing final project, Project 2.
 
 ## Team
 
-The project is developed by one developer using four GitHub accounts, one per role, as the assignment requires.
+University of Boumerdes, Computer Science Department, 5th-year Software Engineering. Team of four students; each has a primary role and their own GitHub account.
 
-| Account | Role | Main contributions | Branches / PRs |
-|---------|------|--------------------|----------------|
-| [Mehdy-AB](https://github.com/Mehdy-AB) | 1. Application/API developer | booking-service, validation-service, communication between them, docs | `feature/booking-service` (#1), `feature/validation-service` (#2), `docs/readme` |
-| [cheihkaouimahdii-hub](https://github.com/cheihkaouimahdii-hub) | 2. Database and storage engineer | PostgreSQL schema (`db/init.sql`), `.env.example`, Postgres Deployment, PVC, init ConfigMap | `feature/database` (#3) |
-| [ingthiziri-gl](https://github.com/ingthiziri-gl) | 3. Containerization engineer | Dockerfiles, `.dockerignore`, `docker-compose.yml`, networking and volume | `feature/docker` (#4) |
-| [mangougang-byte](https://github.com/mangougang-byte) | 4. CI/CD and Kubernetes engineer | pytest tests, GitHub Actions CI, `Jenkinsfile`, `k8s/` manifests, `deploy.ps1`, scaling, recovery, monitoring | `feature/tests-ci` (#5), `demo/failing-test` (#6), `feature/k8s` (#7), `feature/jenkins` (#8), `fix/version-test` (#9) |
+| Student | Number | Account | Role | Main contributions | Branches / PRs |
+|---------|--------|---------|------|--------------------|----------------|
+| AOUNE EL BABDA Mehdi | 31243808 | [Mehdy-AB](https://github.com/Mehdy-AB) | 1. Application/API developer | booking-service, validation-service, communication between them, docs | `feature/booking-service` (#1), `feature/validation-service` (#2), `docs/readme` |
+| CHEIKHAOUI Ahmed Mahdi | 39147106 | [cheihkaouimahdii-hub](https://github.com/cheihkaouimahdii-hub) | 2. Database and storage engineer | PostgreSQL schema (`db/init.sql`), `.env.example`, Postgres Deployment, PVC, init ConfigMap | `feature/database` (#3) |
+| BOULDJA Thiziri | 31081008 | [ingthiziri-gl](https://github.com/ingthiziri-gl) | 3. Containerization engineer | Dockerfiles, `.dockerignore`, `docker-compose.yml`, networking and volume | `feature/docker` (#4) |
+| HAMOUCHE Nabil | 31243809 | [mangougang-byte](https://github.com/mangougang-byte) | 4. CI/CD and Kubernetes engineer | pytest tests, GitHub Actions CI, `Jenkinsfile`, `k8s/` manifests, `deploy.ps1`, scaling, recovery, monitoring | `feature/tests-ci` (#5), `demo/failing-test` (#6), `feature/k8s` (#7), `feature/jenkins` (#8), `fix/version-test` (#9) |
 
 ### Git workflow
 
@@ -360,6 +360,6 @@ The final technical report (PDF) is [docs/report/Smart-Transit-Technical-Report.
 
 As section 10 of the assignment allows, this project used outside help, acknowledged here:
 
-- **AI assistant:** Claude (Anthropic) was used to help write the code, configuration and documentation, and to script the GitHub workflow and the Jenkins demonstrations. The developer is responsible for all of it and must be able to explain every part during the defense.
+- **AI assistant:** Claude (Anthropic) was used to help write the code, configuration and documentation, and to script the GitHub workflow and the Jenkins demonstrations. The team is responsible for all of it, and each student must be able to explain every part during the defense.
 - **Official documentation:** FastAPI, Docker, Docker Compose, Jenkins Pipeline, Kubernetes and Minikube.
 - **Open-source libraries:** FastAPI, Uvicorn, psycopg, qrcode, httpx, prometheus-client, pytest.

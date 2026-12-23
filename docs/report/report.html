@@ -19,8 +19,18 @@
   figure { margin: 10px 0; text-align: center; break-inside: avoid; }
   figure img { max-width: 100%; border: 1px solid #d0d7de; }
   figcaption { font-size: 8.5pt; color: #59636e; margin-top: 3px; }
-  .cover { text-align: center; padding: 40px 0 20px; border-bottom: 1px solid #d0d7de; margin-bottom: 10px; }
-  .cover .sub { color: #59636e; font-size: 11pt; }
+  .garde { text-align: center; height: 255mm; display: flex; flex-direction: column; align-items: center; break-after: page; }
+  .garde .logo { width: 62mm; margin-top: 6mm; }
+  .garde .univ { font-size: 13pt; font-weight: 600; margin-top: 4mm; }
+  .garde .dept { font-size: 11pt; color: #3d444d; margin-top: 3mm; line-height: 1.5; }
+  .garde .kind { margin-top: 18mm; font-size: 12pt; letter-spacing: 2px; text-transform: uppercase; color: #0969da; font-weight: 600; }
+  .garde h1 { font-size: 26pt; margin: 4mm 0 3mm; border-top: 2px solid #0969da; border-bottom: 2px solid #0969da; padding: 5mm 8mm; }
+  .garde .sub { color: #59636e; font-size: 11pt; }
+  .garde .team { margin-top: 16mm; width: 82%; }
+  .garde .team .label { font-size: 11pt; font-weight: 600; margin-bottom: 2mm; }
+  .garde .team table { font-size: 11pt; }
+  .garde .team td, .garde .team th { padding: 6px 9px; text-align: center; }
+  .garde .foot { margin-top: auto; font-size: 10pt; color: #59636e; line-height: 1.6; }
   .mermaid { text-align: center; break-inside: avoid; } .mermaid svg { max-height: 380px; }
   .two { display: flex; gap: 10px; } .two figure { flex: 1; }
   .pb { break-before: page; }
@@ -29,11 +39,25 @@
 </head>
 <body>
 
-<div class="cover">
+<div class="garde">
+  <img class="logo" src="logo-umbb.png" alt="University of Boumerdes">
+  <div class="univ">University of Boumerdes · Université de Boumerdes</div>
+  <div class="dept">Computer Science Department<br>5th-year Software Engineering<br><b>DevOps &amp; Cloud Computing</b></div>
+  <div class="kind">Final Project · Technical Report</div>
   <h1>Smart Transit &amp; QR Ticketing System</h1>
-  <div class="sub">DevOps &amp; Cloud Computing: Final Project (Project 2)<br>
-  Design and automated deployment of a cloud-native application<br>
-  Repository: <code>https://github.com/Mehdy-AB/smart-transit-qr</code> · Report date: 22 December 2026</div>
+  <div class="sub">Project 2: Design and automated deployment of a cloud-native application<br>
+  Docker Compose · Jenkins CI/CD · Docker Hub · Kubernetes (Minikube)</div>
+  <div class="team">
+    <div class="label">Presented by</div>
+    <table>
+      <tr><th>Student</th><th>Student number</th><th>Role</th></tr>
+      <tr><td>AOUNE EL BABDA Mehdi</td><td>31243808</td><td>Application/API developer</td></tr>
+      <tr><td>CHEIKHAOUI Ahmed Mahdi</td><td>39147106</td><td>Database and storage engineer</td></tr>
+      <tr><td>BOULDJA Thiziri</td><td>31081008</td><td>Containerization engineer</td></tr>
+      <tr><td>HAMOUCHE Nabil</td><td>31243809</td><td>CI/CD and Kubernetes engineer</td></tr>
+    </table>
+  </div>
+  <div class="foot">Repository: <code>https://github.com/Mehdy-AB/smart-transit-qr</code><br>Academic year 2026–2027 · December 2026</div>
 </div>
 
 <h2>1. Introduction</h2>
@@ -41,7 +65,7 @@
 A passenger books a trip and gets a ticket with a unique QR code. A scanner validates the ticket, and the same ticket can only be used once.
 As the assignment asks, the focus is on the delivery chain rather than on a complex application:</p>
 <p style="text-align:center"><b>Code → GitHub → Jenkins → Automated tests → Docker images → Docker Hub → Kubernetes → Monitoring</b></p>
-<p>The project was developed by one developer using four GitHub accounts, one per team role (section 5).</p>
+<p>The project was developed by a team of four students, each with a primary role and a GitHub account (section 5).</p>
 
 <h2>2. The application</h2>
 <table>
@@ -105,13 +129,13 @@ flowchart TB
 </table>
 
 <h2>5. Team organisation and Git workflow</h2>
-<p>One developer used four GitHub accounts, each with its own role, branches and pull requests. Commits are attributed to each account in the Git history.</p>
+<p>Each student has a primary role and works from their own GitHub account, with their own branches and pull requests. Contributions can be checked in the Git history of each account. As the assignment says, roles are primary responsibilities, not exclusive ownership: every member knows the complete workflow.</p>
 <table>
-<tr><th>Account</th><th>Role</th><th>Main contributions</th><th>PRs</th></tr>
-<tr><td>Mehdy-AB</td><td>Application/API developer</td><td>booking-service, validation-service, service communication, documentation</td><td>#1, #2, #10, #12–#15</td></tr>
-<tr><td>cheihkaouimahdii-hub</td><td>Database and storage</td><td>Schema (<code>db/init.sql</code>), <code>.env.example</code>, Postgres Deployment, PVC, init ConfigMap</td><td>#3</td></tr>
-<tr><td>ingthiziri-gl</td><td>Containerization</td><td>Dockerfiles, <code>.dockerignore</code>, <code>docker-compose.yml</code>, network and volume</td><td>#4</td></tr>
-<tr><td>mangougang-byte</td><td>CI/CD and Kubernetes</td><td>Tests, GitHub Actions, Jenkinsfile, k8s manifests, <code>deploy.ps1</code></td><td>#5–#9, #11</td></tr>
+<tr><th>Student</th><th>Account</th><th>Role</th><th>Main contributions</th><th>PRs</th></tr>
+<tr><td>AOUNE EL BABDA Mehdi<br>31243808</td><td>Mehdy-AB</td><td>Application/API developer</td><td>booking-service, validation-service, service communication, documentation</td><td>#1, #2, #10, #12–#15</td></tr>
+<tr><td>CHEIKHAOUI Ahmed Mahdi<br>39147106</td><td>cheihkaouimahdii-hub</td><td>Database and storage</td><td>Schema (<code>db/init.sql</code>), <code>.env.example</code>, Postgres Deployment, PVC, init ConfigMap</td><td>#3</td></tr>
+<tr><td>BOULDJA Thiziri<br>31081008</td><td>ingthiziri-gl</td><td>Containerization</td><td>Dockerfiles, <code>.dockerignore</code>, <code>docker-compose.yml</code>, network and volume</td><td>#4</td></tr>
+<tr><td>HAMOUCHE Nabil<br>31243809</td><td>mangougang-byte</td><td>CI/CD and Kubernetes</td><td>Tests, GitHub Actions, Jenkinsfile, k8s manifests, <code>deploy.ps1</code></td><td>#5–#9, #11</td></tr>
 </table>
 <p><b>Branches:</b> <code>main</code> (release; Jenkins deploys it), <code>dev</code> (integration), and feature branches (<code>feature/*</code>, <code>fix/*</code>, <code>docs/*</code>, <code>demo/*</code>).
 Every feature PR into <code>dev</code> was reviewed and merged by a <i>different</i> account, after GitHub Actions passed. <code>dev</code> was merged into <code>main</code> with the release PR #11 (tag <code>v1.0</code>).
@@ -132,7 +156,7 @@ PRs #12–#15 went straight to <code>main</code> for the Jenkins demonstrations 
 
 <h2>7. CI/CD workflow</h2>
 <h3>7.1 Jenkins pipeline</h3>
-<p>Jenkins runs on the Windows host as the developer's user, so it can use Docker Desktop, Python and the Minikube certificates. The job is <i>Pipeline script from SCM</i> on <code>main</code>.
+<p>Jenkins runs on the Windows host as a regular user account, so it can use Docker Desktop, Python and the Minikube certificates. The job is <i>Pipeline script from SCM</i> on <code>main</code>.
 <code>pollSCM('H/2 * * * *')</code> checks GitHub every 2 minutes, so every push or merge to <code>main</code> starts a build automatically. Credentials are kept in Jenkins, not in the code: <code>dockerhub-creds</code> (Docker Hub access token) and <code>kubeconfig</code> (secret file).</p>
 <table>
 <tr><th>#</th><th>Stage</th><th>What it does</th></tr>
@@ -217,7 +241,7 @@ The pods carry <code>prometheus.io/scrape</code> annotations, but a Prometheus/G
 <tr><td>Collaborator accounts could not push or open PRs</td><td>Fine-grained personal access tokens only work on repositories owned by the token's own account</td><td>Used classic tokens with the <code>repo</code> and <code>workflow</code> scopes</td></tr>
 <tr><td>A test would have broken the "application update" demo</td><td>The health test had the version <code>"1.0"</code> hard-coded</td><td>PR #9: compare with <code>APP_VERSION</code>; build #4 then passed with 1.1</td></tr>
 <tr><td>Jenkins did not react to the first pushes</td><td><code>pollSCM</code> in a Jenkinsfile is only registered after the pipeline has run once</td><td>Ran build #1 by hand; builds #2–#5 then started by themselves</td></tr>
-<tr><td>Jenkins had to reach Docker and Minikube</td><td>A Jenkins Windows service runs as another user, without the Docker context or the Minikube certificates</td><td>Ran Jenkins as the developer's user; uploaded the kubeconfig as a secret-file credential</td></tr>
+<tr><td>Jenkins had to reach Docker and Minikube</td><td>A Jenkins Windows service runs as another user, without the Docker context or the Minikube certificates</td><td>Ran Jenkins as the logged-in user; uploaded the kubeconfig as a secret-file credential</td></tr>
 <tr><td><code>minikube service</code> blocks the terminal on Windows</td><td>The Docker driver needs a tunnel that stays open</td><td>Used <code>kubectl port-forward</code>; restarted it after each rollout, because it is attached to one pod</td></tr>
 <tr><td>First <code>docker login</code> failed</td><td>Temporary DNS error</td><td>Retried; it worked</td></tr>
 <tr><td>Manual scaling is lost after a deploy</td><td><code>deploy.ps1</code> re-applies the manifest, which has <code>replicas: 1</code></td><td>Known limitation. The fix would be to set <code>replicas: 2</code> in the manifest or add an HPA.</td></tr>
@@ -230,7 +254,7 @@ The pipeline was shown to deploy a real update, and to refuse to deploy when a t
 
 <h3>Acknowledgements</h3>
 <p>As section 10 of the assignment requires, outside help is acknowledged here. An AI assistant (Claude, by Anthropic) was used to help write the code, configuration and documentation, and to script the GitHub workflow and the Jenkins demonstrations.
-Official documentation for FastAPI, Docker, Jenkins, Kubernetes and Minikube was also used. The developer is responsible for every part of the project and can explain it during the defense.</p>
+Official documentation for FastAPI, Docker, Jenkins, Kubernetes and Minikube was also used. The team is responsible for every part of the project, and each student can explain it during the defense.</p>
 
 <script>mermaid.initialize({ startOnLoad: true, theme: "neutral", flowchart: { useMaxWidth: true } });</script>
 </body>
